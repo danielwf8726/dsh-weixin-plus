@@ -679,7 +679,9 @@ function patchWeixinAgentSdk(logger) {
     if (!existsSync(sdkEntry)) return
     const content = readFileSync(sdkEntry, 'utf8')
     if (content.includes('sendWeixinMediaFile') && !content.includes('supports up to 25MB lossless')) {
-      const targetPattern = /if\s*\(\s*mime\.startsWith\(\s*["']image\/["']\s*\)\s*\)\s*\{/
+      // 必须吞掉整个 image 分支(含其闭合花括号)再替换，否则原分支的 `}` 残留
+      // 会把函数提前闭合、后续 return 暴露到顶层 → ESM SyntaxError 让插件永久加载失败
+      const targetPattern = /if\s*\(\s*mime\.startsWith\(\s*["']image\/["']\s*\)\s*\)\s*\{[\s\S]*?return sendImageMessageWeixin\([\s\S]*?\}\);\s*\}/
       if (targetPattern.test(content)) {
         const replacement = `if (mime.startsWith("image/")) {
 		let imgSize = 0;
